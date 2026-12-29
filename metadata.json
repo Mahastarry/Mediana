@@ -1,0 +1,6 @@
+{
+  "name": "Mediana",
+  "description": "Multi-oracle Price Guard built for Stellar Soroban — interactive staleness and deviation defense simulator.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
