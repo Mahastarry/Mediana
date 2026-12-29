@@ -1,39 +1,80 @@
-# Mediana
+# Mediana 🛡️
 
-**Multi-Oracle Price Guard for Stellar Soroban** - built for **Stellar Hacks: Full Orbit**.
+**A multi-oracle price guard for Soroban: if the feeds can't be trusted, no price is returned.**
 
-Mediana is a lightweight oracle security layer that computes median price consensus across **Reflector**, **RedStone**, and **Chainlink**, protecting downstream lending protocols and stablecoins from stale feeds and flash-crash manipulation via strict on-chain circuit breakers.
+Mediana reads Reflector, RedStone and Chainlink, drops stale or outlying readings, and returns the median only when at least 2 of 3 sources agree.
 
----
+[Live demo](<YOUR_DEMO_URL>) · [90s video](<YOUR_VIDEO_URL>) · [Contract on testnet](<EXPLORER_LINK>)
 
-## Why Mediana?
+## Verify it on testnet
 
-Single-oracle DeFi protocols fail catastrophically when one feed lags, gets manipulated, or spikes during low liquidity. Mediana enforces three deterministic safety invariants before returning any price:
+| What | Proof |
+| --- | --- |
+| Mediana contract | `<CONTRACT_ID>` |
+| Normal read returns a median | `<TX_HASH>` |
+| Stale feed is dropped | `<TX_HASH>` |
+| Outlier is excluded | `<TX_HASH>` |
+| No quorum, call reverts | `<TX_HASH>` |
 
-1. **Median Consensus (`get_safe_median`)**  
-   Sorts prices from all three feeds ascending and selects the median, neutralizing single-oracle outliers.
-2. **Staleness Circuit Breaker (`ERR_STALE_PRICE`)**  
-   Rejects the entire update if any feed timestamp exceeds the configured `max_age_secs` window (default: `300s`).
-3. **Deviation Circuit Breaker (`ERR_DEVIATION_EXCEEDED`)**  
-   Computes total spread in basis points (`((max - min) * 10,000) / median`) and reverts if it breaches `max_deviation_bps` (default: `500 bps` / ±5.00%).
+## Who it's for
 
----
+Teams building lending pools, vaults and stablecoins on Stellar. A protocol that trusts one feed inherits that feed's outages and bad prints. A wrong price can trigger unfair liquidations or bad loans.
 
-## Interactive Terminal Features
+## How it works
 
-- **Live Median Readout & Guard Status:** Real-time consensus pricing across `XLM/USD`, `USDC/EURC`, and `BTC/USD` with instant visual revert states.
-- **Price Band Visualizer:** Interactive range track plotting Reflector, RedStone, and Chainlink relative to the emerald safe zone and crimson danger bounds.
-- **Attack Simulator & Guardrails:**
-  - Trigger a **Flash Crash (+35%)** to watch the deviation circuit breaker revert the transaction.
-  - Trigger a **Stale Feed (6m old)** to test timestamp enforcement.
-  - Dynamically tune `Max Deviation (bps)` and `Max Staleness (s)` sliders.
-- **One-Click Contract Self-Test (3/3):** Automatically runs Healthy → Flash Crash → Stale Feed → Reset in sequence and verifies each guard invariant live.
-- **Embedded Soroban Contract Viewer:** Inspect the Rust `MedianaGuard` contract directly from the header.
+```text
+Reflector ─┐
+RedStone  ─┼─► staleness filter ─► deviation filter ─► quorum check ─► median
+Chainlink ─┘
+```
 
----
+1. A reading older than `max_staleness_secs` is dropped.
+2. A reading more than `max_deviation_bps` from the median is excluded.
+3. If fewer than 2 readings remain, the call reverts.
+4. Otherwise the median of the remaining readings is returned.
 
-## Local Development
+| Scenario | Result |
+| --- | --- |
+| All three fresh and in agreement | Median of three |
+| One feed stale | Median of the other two |
+| One feed spikes 25% | Spike excluded, median of the other two |
+| Two feeds stale, or no two agree | Revert |
+
+## Use it
+
+```rust
+let guard = MedianaClient::new(&env, &mediana_contract_id);
+let price = guard.get_safe_price(&asset_symbol); // reverts without quorum
+```
+
+## Run it
+
+Requirements: `<RUST_VERSION>`, `<STELLAR_CLI_VERSION>`
 
 ```bash
-npm install
-npm run dev
+git clone <YOUR_REPO_URL>
+cd mediana
+stellar contract build
+cargo test
+```
+
+Call the deployed contract:
+
+```bash
+stellar contract invoke --id <CONTRACT_ID> --source <YOUR_KEY> --network testnet \
+  -- get_safe_price --asset_symbol <SYMBOL>
+```
+
+## What's real and what's simulated
+
+- **Live on testnet:** `<which feeds the contract actually reads>`
+- **Simulated:** `<mock feeds used by the attack demo>`
+- **Not done yet:** `<unfinished items>`
+- **Audit:** not audited. Do not use with real funds.
+
+## Limits
+
+- Oracles can share upstream market data, so agreement does not prove a price is correct.
+- A halt protects against bad prices but can also delay legitimate actions such as liquidations.
+
+Built for Stellar Hacks: Full Orbit.
