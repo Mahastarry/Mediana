@@ -1,6 +1,6 @@
 # Mediana
 
-**Multi-Oracle Price Guard for Stellar Soroban** — built for **Stellar Hacks: Full Orbit**.
+**Multi-Oracle Price Guard for Stellar Soroban** - built for **Stellar Hacks: Full Orbit**.
 
 Mediana is a lightweight oracle security layer that computes median price consensus across **Reflector**, **RedStone**, and **Chainlink**, protecting downstream lending protocols and stablecoins from stale feeds and flash-crash manipulation via strict on-chain circuit breakers.
 
